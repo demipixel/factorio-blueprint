@@ -27,6 +27,7 @@ interface CombinatorData {
   readContents?: boolean;
   readMode?: string;
   countFromInput?: boolean;
+  useColors?: boolean;
 }
 
 interface Constant {
@@ -295,6 +296,7 @@ export default class Entity {
             : 'hold'
           : undefined,
       countFromInput: undefined,
+      useColors: controlBehavior.use_colors,
     };
     [
       condition.first_signal,
@@ -305,7 +307,11 @@ export default class Entity {
         entityData[signal.name] = { type: signal.type };
     });
     if (this.name == 'decider_combinator') {
-      out.countFromInput = condition.copy_count_from_input == 'true';
+      out.countFromInput =
+        condition.copy_count_from_input != undefined
+          ? condition.copy_count_from_input === true ||
+            condition.copy_count_from_input === 'true'
+          : undefined;
     }
 
     if (condition.comparator)
@@ -645,12 +651,17 @@ export default class Entity {
       left: this.condition.left || opt.left,
       right: this.condition.right || opt.right,
       operator: this.condition.operator || opt.operator,
-      countFromInput: this.condition.countFromInput || opt.countFromInput,
+      countFromInput:
+        opt.countFromInput !== undefined
+          ? opt.countFromInput
+          : this.condition.countFromInput,
       out: this.condition.out || opt.out,
 
       controlEnable: this.condition.controlEnable || opt.controlEnable, // circuit_enable_disable, true/false
       readContents: this.condition.readContents || opt.readContents, // circuit_read_hand_contents, true/false
       readMode: this.condition.readMode || opt.readMode, // circuit_contents_read_mode, 0 or 1
+      useColors:
+        opt.useColors !== undefined ? opt.useColors : this.condition.useColors,
     };
     return this;
   }
@@ -782,6 +793,7 @@ export default class Entity {
             ? 0
             : 1
           : undefined;
+      append.use_colors = this.condition.useColors;
 
       return append;
     };
@@ -820,7 +832,7 @@ export default class Entity {
         out.comparator = this.condition.operator;
         out.copy_count_from_input =
           this.condition.countFromInput != undefined
-            ? (!!this.condition.countFromInput).toString()
+            ? !!this.condition.countFromInput
             : undefined;
       } else {
         out.operation = this.condition.operator;

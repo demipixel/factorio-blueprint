@@ -251,6 +251,34 @@ describe('Blueprint Parsing', () => {
       assert.equal(entity.condition.left, 'signal_each');
       assert.equal(entity.condition.right, 49);
       assert.equal(entity.condition.operator, '>');
+      assert.strictEqual(entity.condition.countFromInput, false);
+    });
+    it('preserves copy_count_from_input boolean option across round-trip', () => {
+      const bp = new Blueprint();
+      const combinator = bp.createEntity('decider_combinator', { x: 0, y: 0 });
+      combinator.setCondition({
+        left: 'iron_plate',
+        right: 10,
+        operator: '>',
+        out: 'iron_plate',
+        countFromInput: true,
+      });
+
+      const obj = bp.toObject();
+      assert.strictEqual(
+        obj.blueprint.entities[0].control_behavior.decider_conditions
+          .copy_count_from_input,
+        true,
+      );
+
+      const reparsed = new Blueprint(bp.encode());
+      const ent = reparsed.findEntity(new Victor(0, 0));
+      assert.strictEqual(ent.condition.countFromInput, true);
+      assert.strictEqual(
+        reparsed.toObject().blueprint.entities[0].control_behavior
+          .decider_conditions.copy_count_from_input,
+        true,
+      );
     });
   });
 
@@ -315,8 +343,30 @@ describe('Blueprint Parsing', () => {
     });
     //    it('can handle signals', () => {
     //    });
-    //    it('can handle coloured lamps', () => {
-    //    });
+    it('can handle coloured lamps', () => {
+      const bp = new Blueprint();
+      const lamp = bp.createEntity('small_lamp', { x: 0, y: 0 });
+      lamp.setCondition({
+        left: 'signal_anything',
+        right: 0,
+        operator: '>',
+        useColors: true,
+      });
+
+      const obj = bp.toObject();
+      assert.strictEqual(
+        obj.blueprint.entities[0].control_behavior.use_colors,
+        true,
+      );
+
+      const reparsed = new Blueprint(bp.encode());
+      const ent = reparsed.findEntity(new Victor(0, 0));
+      assert.strictEqual(ent.condition.useColors, true);
+      assert.strictEqual(
+        reparsed.toObject().blueprint.entities[0].control_behavior.use_colors,
+        true,
+      );
+    });
     //    it('can handle programmable speakers', () => {
     //    });
     it('can read electric ore miners', () => {
