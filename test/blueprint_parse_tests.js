@@ -239,7 +239,7 @@ describe('Blueprint Parsing', () => {
     });
   });
 
-  describe('arithmetic combinators', () => {
+  describe('decider combinators', () => {
     it('uses "each"', () => {
       const input =
         '0eNqVkttqwzAMht9F185ok7bbcrEXGSM4idoK4gOKUxaC331yMkJpt7LdGHT8P0uaoO4G9Ew2QDkBNc72UL5P0NPJ6i75wugRSqCABhRYbZLVYkMtctY4U5PVwTFEBWRb/IRyGz8UoA0UCJduszFWdjA1siSsfQy2NJgMO2wCU5N516GoeNdLsbNJXxpmBwVj6qtAAK3k0sw5wTY9jO21ComVSyZxM1CYTSGKMao7kPzRh+4xNk/7FaQlXjgWMWcDu66q8awvJMVS8d2yklhLK/GRuA/V3XgvxGEQzwq0ZGSomzMs/+6DTlvavSbLeM0zZQlvkBx+FKHBhurIzlRk/SC5R931GP8+tjQnBXmKnhjR3saLX+ZY/HOh+4f7/FH6ZqP5TCJ3Nt9leXXGCi7I/ax1eHnOty/FYVPsYvwCygX/SA==';
@@ -278,6 +278,13 @@ describe('Blueprint Parsing', () => {
         reparsed.toObject().blueprint.entities[0].control_behavior
           .decider_conditions.copy_count_from_input,
         true,
+      );
+
+      ent.setCondition({ countFromInput: false });
+      const updated = util.decode.latest(reparsed.encode()).blueprint.entities[0];
+      assert.strictEqual(
+        updated.control_behavior.decider_conditions.copy_count_from_input,
+        false,
       );
     });
   });
@@ -366,6 +373,10 @@ describe('Blueprint Parsing', () => {
         reparsed.toObject().blueprint.entities[0].control_behavior.use_colors,
         true,
       );
+
+      ent.setCondition({ useColors: false });
+      const updated = util.decode.latest(reparsed.encode()).blueprint.entities[0];
+      assert.strictEqual(updated.control_behavior.use_colors, false);
     });
     //    it('can handle programmable speakers', () => {
     //    });
