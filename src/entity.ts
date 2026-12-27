@@ -55,6 +55,10 @@ export default class Entity {
   neighbours: Entity[];
   circuitParameters: any;
   condition: CombinatorData;
+  private deciderConditionsV2?: {
+    conditions?: Record<string, any>[];
+    outputs?: Record<string, any>[];
+  };
   constants?: { [position: number]: Constant };
   constantEnabled: boolean;
   trainControlBehavior: Record<string, any>;
@@ -256,7 +260,7 @@ export default class Entity {
   }
 
   // Parse condition into standard Entity format
-  parseCondition(data: any) {
+  parseCondition(data: any): CombinatorData {
     const controlBehavior = data.control_behavior;
     const condition =
       (controlBehavior &&
@@ -265,6 +269,25 @@ export default class Entity {
           controlBehavior.circuit_condition)) ||
       {};
     if (!controlBehavior) return {};
+
+    // The single-condition API represents the first comparison and first output.
+    // Keep the rest of the 2.0 data, including signal quality and wire selections.
+    if (
+      this.name === 'decider_combinator' &&
+      (condition.conditions || condition.outputs)
+    ) {
+      this.deciderConditionsV2 = condition;
+      const first = condition.conditions?.[0];
+      const output = condition.outputs?.[0];
+      return {
+        left: this.bp.jsName(first?.first_signal?.name),
+        right: this.bp.jsName(first?.second_signal?.name) ?? first?.constant,
+        operator: first?.comparator,
+        out: this.bp.jsName(output?.signal?.name),
+        countFromInput: output?.copy_count_from_input,
+      };
+    }
+
     if (condition.first_signal)
       condition.first_signal.name = this.bp.checkName(
         condition.first_signal.name,
@@ -649,7 +672,7 @@ export default class Entity {
     if (!this.condition) this.condition = {};
     this.condition = {
       left: this.condition.left || opt.left,
-      right: this.condition.right || opt.right,
+      right: opt.right ?? this.condition.right,
       operator: this.condition.operator || opt.operator,
       countFromInput:
         opt.countFromInput !== undefined
@@ -778,6 +801,40 @@ export default class Entity {
     return this;
   }
 
+  private getDeciderConditionsV2() {
+    const { left, right, operator, out, countFromInput } = this.condition;
+    // Clone the imported JSON so editing or placing a copy cannot alter the source.
+    const data = this.deciderConditionsV2
+      ? JSON.parse(JSON.stringify(this.deciderConditionsV2))
+      : {};
+    const signal = (name: string) => ({
+      name: this.bp.fixName(name),
+      type: entityData[name]?.type,
+    });
+
+    if (left || operator || right !== undefined) {
+      data.conditions ??= [];
+      const first = (data.conditions[0] ??= {});
+      if (left) first.first_signal ??= signal(left);
+      if (operator) first.comparator = operator;
+      if (typeof right === 'number') {
+        first.constant = right;
+        delete first.second_signal;
+      } else if (right && this.bp.jsName(first.second_signal?.name) !== right) {
+        first.second_signal = signal(right);
+        delete first.constant;
+      }
+    }
+    if (out) {
+      data.outputs ??= [];
+      const output = (data.outputs[0] ??= {});
+      output.signal ??= signal(out);
+      if (countFromInput !== undefined)
+        output.copy_count_from_input = countFromInput;
+    }
+    return data;
+  }
+
   getData() {
     const useValueOrDefault = (val: any, def: any) =>
       val != undefined ? val : def;
@@ -799,7 +856,12 @@ export default class Entity {
     };
 
     const getCondition = () => {
-      // let key = this.name == 'arithmetic_combinator' ? 'arithmetic' : (this.name == 'decider_combinator' ? 'decider' : 'circuit');
+      if (
+        this.name === 'decider_combinator' &&
+        (this.deciderConditionsV2 || this.bp.version >= util.FACTORIO_V2)
+      )
+        return this.getDeciderConditionsV2();
+
       const out: any = {};
 
       out.first_signal = this.condition.left

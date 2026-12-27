@@ -145,7 +145,9 @@ Remove all request filters on this entity. Returns self.
 
 ### setCondition(opt)
 
-Sets the condition on an arithmetic or decider combinator.
+Sets the condition on an arithmetic or decider combinator. For Factorio 2.0
+deciders, `condition` and `setCondition` refer to the first comparison and the
+first output. Additional comparisons and outputs keep their original settings.
 
 ```js
 opt = {
@@ -156,6 +158,9 @@ opt = {
   out: 'medium_electric_pole' // String (item/entity name)
 }
 ```
+
+To toggle a lamp's circuit colors, use `lamp.setCondition({ useColors: true })`
+or `lamp.setCondition({ useColors: false })`.
 
 ### setDirection(dir)
 

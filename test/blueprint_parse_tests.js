@@ -253,6 +253,75 @@ describe('Blueprint Parsing', () => {
       assert.equal(entity.condition.operator, '>');
       assert.strictEqual(entity.condition.countFromInput, false);
     });
+    it('preserves Factorio 2.0 conditions and per-output input counts', () => {
+      const decider = {
+        conditions: [
+          { first_signal: { name: 'iron-plate' }, comparator: '>', constant: 10 },
+          { first_signal: { name: 'copper-plate' }, comparator: '=', constant: 0 },
+        ],
+        outputs: [
+          { signal: { name: 'iron-plate' }, copy_count_from_input: true },
+          {
+            signal: { name: 'copper-plate', quality: 'rare' },
+            copy_count_from_input: false,
+            constant: 5,
+          },
+          { signal: { type: 'virtual', name: 'signal-A' } },
+        ],
+      };
+      const bp = new Blueprint({
+        version: 0x0002000000340000,
+        entities: [
+          {
+            name: 'decider-combinator',
+            position: { x: 0.5, y: 1 },
+            control_behavior: { decider_conditions: decider },
+          },
+        ],
+      });
+      const readDecider = () =>
+        util.decode.latest(bp.encode()).blueprint.entities[0].control_behavior
+          .decider_conditions;
+
+      assert.deepStrictEqual(readDecider(), decider);
+      assert.strictEqual(bp.entities[0].condition.countFromInput, true);
+
+      bp.entities[0].setCondition({ countFromInput: false });
+      const updated = readDecider();
+      assert.strictEqual(updated.outputs[0].copy_count_from_input, false);
+      assert.deepStrictEqual(updated.outputs.slice(1), decider.outputs.slice(1));
+      assert.deepStrictEqual(updated.conditions, decider.conditions);
+      assert.strictEqual(decider.outputs[0].copy_count_from_input, true);
+    });
+
+    it('writes new Factorio 2.0 deciders with input count on the output', () => {
+      const bp = new Blueprint();
+      bp.version = 0x0002000000340000;
+      const entity = bp.createEntity('decider_combinator', { x: 0, y: 0 });
+      entity.setCondition({
+        left: 'iron_plate',
+        operator: '>',
+        right: 0,
+        out: 'signal_A',
+        countFromInput: true,
+      });
+      entity.setCondition({ countFromInput: false });
+
+      const encoded = bp.encode();
+      const data = util.decode.latest(encoded).blueprint.entities[0];
+      const decider = data.control_behavior.decider_conditions;
+      assert.strictEqual(decider.conditions[0].constant, 0);
+      assert.strictEqual(decider.outputs[0].signal.name, 'signal-A');
+      assert.strictEqual(decider.outputs[0].copy_count_from_input, false);
+      const imported = new Blueprint(encoded);
+      assert.strictEqual(imported.entities[0].condition.right, 0);
+      imported.entities[0].setCondition({ right: 'copper_plate' });
+      const updated = imported.entities[0].getData().control_behavior
+        .decider_conditions.conditions[0];
+      assert.strictEqual(updated.second_signal.name, 'copper-plate');
+      assert.strictEqual(updated.constant, undefined);
+    });
+
     it('preserves copy_count_from_input boolean option across round-trip', () => {
       const bp = new Blueprint();
       const combinator = bp.createEntity('decider_combinator', { x: 0, y: 0 });
