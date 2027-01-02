@@ -59,6 +59,8 @@ export default class Entity {
     conditions?: Record<string, any>[];
     outputs?: Record<string, any>[];
   };
+  private connectToLogisticNetwork?: boolean;
+  private logisticCondition?: Record<string, any>;
   constants?: { [position: number]: Constant };
   constantEnabled: boolean;
   trainControlBehavior: Record<string, any>;
@@ -262,13 +264,23 @@ export default class Entity {
   // Parse condition into standard Entity format
   parseCondition(data: any): CombinatorData {
     const controlBehavior = data.control_behavior;
-    const condition =
-      (controlBehavior &&
-        (controlBehavior.decider_conditions ||
-          controlBehavior.arithmetic_conditions ||
-          controlBehavior.circuit_condition)) ||
-      {};
     if (!controlBehavior) return {};
+
+    if (controlBehavior.connect_to_logistic_network !== undefined) {
+      this.connectToLogisticNetwork =
+        controlBehavior.connect_to_logistic_network;
+    }
+    if (controlBehavior.logistic_condition !== undefined) {
+      this.logisticCondition = JSON.parse(
+        JSON.stringify(controlBehavior.logistic_condition),
+      );
+    }
+
+    const condition =
+      controlBehavior.decider_conditions ||
+      controlBehavior.arithmetic_conditions ||
+      controlBehavior.circuit_condition ||
+      {};
 
     // The single-condition API represents the first comparison and first output.
     // Keep the rest of the 2.0 data, including signal quality and wire selections.
@@ -304,7 +316,7 @@ export default class Entity {
       left: condition.first_signal ? condition.first_signal.name : undefined,
       right: condition.second_signal
         ? condition.second_signal.name
-        : condition.constant
+        : condition.constant != undefined
         ? parseInt(condition.constant)
         : undefined,
       out: condition.output_signal ? condition.output_signal.name : undefined,
@@ -314,7 +326,7 @@ export default class Entity {
       readContents: controlBehavior.circuit_read_hand_contents, // circuit_read_hand_contents, true/false
       readMode:
         controlBehavior.circuit_contents_read_mode != undefined
-          ? condition.circuit_contents_read_mode == 0
+          ? controlBehavior.circuit_contents_read_mode == 0
             ? 'pulse'
             : 'hold'
           : undefined,
@@ -1074,6 +1086,10 @@ export default class Entity {
                 !this.name.includes('combinator') && this.condition.left
                   ? getCondition()
                   : undefined,
+              connect_to_logistic_network: this.connectToLogisticNetwork,
+              logistic_condition: this.logisticCondition
+                ? JSON.parse(JSON.stringify(this.logisticCondition))
+                : undefined,
 
               is_on:
                 this.name == 'constant_combinator' && !this.constantEnabled

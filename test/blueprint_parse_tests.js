@@ -562,6 +562,59 @@ describe('Blueprint Parsing', () => {
     assert.equal(bp.snapping.position.x, 1);
     assert.equal(bp.snapping.position.y, 1);
   });
+
+  describe('logistic network and read mode round-trip', () => {
+    it('preserves logistic_condition, connect_to_logistic_network, and pulse read mode', () => {
+      const bp = new Blueprint();
+      const source = bp.toObject();
+      source.blueprint.entities = [
+        {
+          entity_number: 1,
+          name: 'stack-filter-inserter',
+          position: { x: 0, y: 0 },
+          direction: 0,
+          filters: [{ index: 1, name: 'iron-plate' }],
+          control_behavior: {
+            connect_to_logistic_network: true,
+            logistic_condition: {
+              first_signal: { type: 'item', name: 'iron-plate' },
+              comparator: '<',
+              constant: 0,
+            },
+            circuit_read_hand_contents: true,
+            circuit_contents_read_mode: 0,
+          },
+        },
+        {
+          entity_number: 2,
+          name: 'inserter',
+          position: { x: 2, y: 0 },
+          direction: 0,
+          control_behavior: {
+            circuit_condition: {
+              first_signal: { type: 'item', name: 'iron-plate' },
+              comparator: '=',
+              constant: 0,
+            },
+          },
+        },
+      ];
+
+      const roundTripped = new Blueprint(util.encode.latest(source)).toObject();
+      const inserter = roundTripped.blueprint.entities[0];
+      assert.deepStrictEqual(inserter.filters, [{ index: 1, name: 'iron-plate' }]);
+      assert.strictEqual(inserter.control_behavior.connect_to_logistic_network, true);
+      assert.deepStrictEqual(inserter.control_behavior.logistic_condition, {
+        first_signal: { type: 'item', name: 'iron-plate' },
+        comparator: '<',
+        constant: 0,
+      });
+      assert.strictEqual(inserter.control_behavior.circuit_contents_read_mode, 0);
+
+      const circuitInserter = roundTripped.blueprint.entities[1];
+      assert.strictEqual(circuitInserter.control_behavior.circuit_condition.constant, 0);
+    });
+  });
 });
 
 // vi: sts=2 ts=2 sw=2 et
